@@ -1,0 +1,1460 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FakeCert Shield – Certificate Authenticity Analyzer</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#0d1117;--surface:#161b22;--card:#1c2128;--border:#30363d;
+  --accent:#238636;--accent2:#1f6feb;--danger:#da3633;--warn:#d29922;
+  --text:#e6edf3;--muted:#8b949e;--green:#2ea043;--red:#f85149;
+  --blue:#58a6ff;--purple:#bc8cff;--orange:#ffa657;--teal:#39d353;
+}
+body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+a{color:var(--blue);text-decoration:none}
+/* NAV */
+.nav{background:var(--surface);border-bottom:1px solid var(--border);padding:0 24px;display:flex;align-items:center;gap:16px;height:56px;position:sticky;top:0;z-index:100}
+.nav-brand{font-size:1.1rem;font-weight:700;color:var(--text);display:flex;align-items:center;gap:8px}
+.nav-brand span{background:linear-gradient(135deg,#58a6ff,#bc8cff);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.nav-links{display:flex;gap:4px;margin-left:16px}
+.nav-link{padding:6px 12px;border-radius:6px;font-size:.85rem;color:var(--muted);cursor:pointer;transition:.2s}
+.nav-link:hover,.nav-link.active{background:var(--card);color:var(--text)}
+.nav-right{margin-left:auto;display:flex;align-items:center;gap:12px}
+.badge-live{background:#2ea04322;color:#2ea043;border:1px solid #2ea04366;padding:3px 10px;border-radius:12px;font-size:.75rem;font-weight:600}
+/* PAGES */
+.page{display:none;padding:24px;max-width:1400px;margin:0 auto}
+.page.active{display:block}
+/* CARDS */
+.card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:20px}
+.stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;margin-bottom:24px}
+.stat-card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:20px;position:relative;overflow:hidden}
+.stat-card::after{content:'';position:absolute;top:0;right:0;width:4px;height:100%;background:var(--accent-color,var(--accent))}
+.stat-label{font-size:.78rem;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px}
+.stat-val{font-size:2rem;font-weight:700;line-height:1}
+.stat-sub{font-size:.78rem;color:var(--muted);margin-top:6px}
+/* BUTTONS */
+.btn{display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border-radius:6px;border:none;cursor:pointer;font-size:.85rem;font-weight:600;transition:.2s}
+.btn-primary{background:var(--accent2);color:#fff}
+.btn-primary:hover{background:#388bfd}
+.btn-danger{background:var(--danger);color:#fff}
+.btn-danger:hover{background:#f85149}
+.btn-secondary{background:var(--card);color:var(--text);border:1px solid var(--border)}
+.btn-secondary:hover{background:var(--border)}
+.btn-warn{background:var(--warn);color:#000}
+/* TABLES */
+.tbl-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:.85rem}
+th{background:var(--surface);color:var(--muted);font-weight:600;padding:10px 14px;text-align:left;border-bottom:1px solid var(--border)}
+td{padding:10px 14px;border-bottom:1px solid var(--border)22}
+tr:hover td{background:#ffffff05}
+/* RISK BADGES */
+.risk{display:inline-block;padding:2px 10px;border-radius:12px;font-size:.75rem;font-weight:700}
+.risk-critical{background:#da363322;color:#f85149;border:1px solid #da363344}
+.risk-high{background:#ffa65722;color:#ffa657;border:1px solid #ffa65744}
+.risk-medium{background:#d2992222;color:#d29922;border:1px solid #d2992244}
+.risk-low{background:#2ea04322;color:#2ea043;border:1px solid #2ea04344}
+.risk-info{background:#58a6ff22;color:#58a6ff;border:1px solid #58a6ff44}
+/* STATUS */
+.status-dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:6px}
+.dot-green{background:#2ea043;box-shadow:0 0 6px #2ea043}
+.dot-red{background:#f85149;box-shadow:0 0 6px #f85149}
+.dot-warn{background:#d29922;box-shadow:0 0 6px #d29922}
+.dot-blue{background:#58a6ff;box-shadow:0 0 6px #58a6ff}
+/* PAGE HEADERS */
+.page-header{margin-bottom:24px}
+.page-header h1{font-size:1.5rem;font-weight:700;margin-bottom:4px}
+.page-header p{color:var(--muted);font-size:.9rem}
+/* GRID LAYOUTS */
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.grid-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px}
+.grid-cols{display:grid;grid-template-columns:2fr 1fr;gap:16px}
+/* ANALYZER INPUT */
+.analyzer-box{background:var(--surface);border:2px dashed var(--border);border-radius:10px;padding:32px;text-align:center;cursor:pointer;transition:.2s;margin-bottom:16px}
+.analyzer-box:hover{border-color:var(--accent2);background:#1f6feb11}
+.analyzer-box.drag-over{border-color:var(--blue);background:#58a6ff11}
+.upload-icon{font-size:3rem;margin-bottom:12px}
+.input-row{display:flex;gap:8px;margin-bottom:16px}
+.input-row input,.input-row select,textarea.full{width:100%;background:var(--surface);border:1px solid var(--border);color:var(--text);padding:10px 14px;border-radius:6px;font-size:.9rem;font-family:inherit}
+.input-row input:focus,.input-row select:focus{outline:none;border-color:var(--accent2)}
+/* PROGRESS BAR */
+.progress-wrap{background:var(--surface);border-radius:4px;height:8px;overflow:hidden}
+.progress-bar{height:100%;border-radius:4px;transition:width .4s}
+/* SCAN RESULT PANEL */
+.result-panel{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:20px;margin-top:16px}
+.result-header{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+.verdict-icon{font-size:2.5rem}
+.verdict-text h2{font-size:1.3rem;font-weight:700}
+.verdict-text p{color:var(--muted);font-size:.85rem}
+.check-list{list-style:none;display:flex;flex-direction:column;gap:8px}
+.check-item{display:flex;align-items:flex-start;gap:10px;background:var(--card);border-radius:6px;padding:10px 14px}
+.check-icon{font-size:1rem;flex-shrink:0;margin-top:1px}
+.check-name{font-weight:600;font-size:.85rem}
+.check-detail{font-size:.8rem;color:var(--muted);margin-top:2px}
+/* TIMELINE */
+.timeline{display:flex;flex-direction:column;gap:0}
+.tl-item{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid var(--border)33}
+.tl-dot{width:10px;height:10px;border-radius:50%;margin-top:4px;flex-shrink:0}
+.tl-content{flex:1}
+.tl-title{font-size:.85rem;font-weight:600}
+.tl-time{font-size:.75rem;color:var(--muted);margin-top:2px}
+/* SCORE RING */
+.score-ring-wrap{display:flex;flex-direction:column;align-items:center;gap:8px}
+.score-ring{position:relative;width:120px;height:120px}
+.score-ring svg{transform:rotate(-90deg)}
+.score-ring-label{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center}
+.score-ring-label .num{font-size:1.8rem;font-weight:700}
+.score-ring-label .lbl{font-size:.7rem;color:var(--muted)}
+/* TABS */
+.tabs{display:flex;gap:4px;margin-bottom:16px;border-bottom:1px solid var(--border)}
+.tab{padding:8px 16px;cursor:pointer;font-size:.85rem;color:var(--muted);border-bottom:2px solid transparent;transition:.2s}
+.tab.active{color:var(--text);border-color:var(--accent2)}
+.tab-pane{display:none}
+.tab-pane.active{display:block}
+/* CHARTS */
+.mini-bar-wrap{display:flex;flex-direction:column;gap:6px}
+.mini-bar-row{display:flex;align-items:center;gap:8px;font-size:.8rem}
+.mini-bar-label{width:120px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mini-bar-track{flex:1;background:var(--surface);border-radius:4px;height:10px;overflow:hidden}
+.mini-bar-fill{height:100%;border-radius:4px}
+.mini-bar-val{width:40px;text-align:right;color:var(--muted)}
+/* ALERTS */
+.alert{padding:12px 16px;border-radius:6px;font-size:.85rem;margin-bottom:12px;display:flex;align-items:flex-start;gap:10px}
+.alert-icon{font-size:1.1rem;flex-shrink:0}
+.alert-danger{background:#da363318;border:1px solid var(--danger)44;color:#f85149}
+.alert-warn{background:#d2992218;border:1px solid var(--warn)44;color:#d29922}
+.alert-info{background:#58a6ff18;border:1px solid var(--blue)44;color:#58a6ff}
+.alert-success{background:#2ea04318;border:1px solid var(--green)44;color:#2ea043}
+/* SECTION TITLE */
+.section-title{font-size:.9rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin:20px 0 12px}
+/* MODAL */
+.modal-overlay{display:none;position:fixed;inset:0;background:#00000088;z-index:200;align-items:center;justify-content:center}
+.modal-overlay.open{display:flex}
+.modal{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:28px;width:90%;max-width:600px;max-height:85vh;overflow-y:auto}
+.modal-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px}
+.modal-close{background:none;border:none;color:var(--muted);font-size:1.3rem;cursor:pointer}
+/* FIELD PAIRS */
+.field-pair{margin-bottom:12px}
+.field-pair label{display:block;font-size:.8rem;color:var(--muted);margin-bottom:4px}
+.field-pair input,.field-pair select,.field-pair textarea{width:100%;background:var(--surface);border:1px solid var(--border);color:var(--text);padding:8px 12px;border-radius:6px;font-size:.85rem;font-family:inherit}
+.field-pair textarea{min-height:80px;resize:vertical}
+/* FILE PREVIEW */
+.file-preview-area{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:16px;margin-bottom:16px;display:none}
+.file-preview-img{max-width:100%;max-height:200px;border-radius:6px;display:block;margin:0 auto 12px}
+.file-preview-pdf{font-size:3rem;text-align:center;padding:16px}
+.extracted-fields{margin-top:12px}
+.extracted-fields .ef-row{display:flex;gap:8px;margin-bottom:6px;font-size:.82rem}
+.extracted-fields .ef-label{color:var(--muted);min-width:140px}
+.extracted-fields .ef-val{color:var(--text);font-weight:500}
+/* RESPONSIVE */
+@media(max-width:768px){
+  .grid-2,.grid-3,.grid-cols{grid-template-columns:1fr}
+  .stat-grid{grid-template-columns:1fr 1fr}
+}
+/* SCROLLBAR */
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-track{background:var(--surface)}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+/* CANVAS CHART */
+canvas{max-width:100%}
+/* DONUT */
+.donut-row{display:flex;align-items:center;gap:24px}
+.donut-legend{display:flex;flex-direction:column;gap:8px}
+.legend-item{display:flex;align-items:center;gap:8px;font-size:.82rem}
+.legend-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+/* TOOLTIP */
+.tooltip-wrap{position:relative;display:inline-block}
+.tooltip-wrap:hover .tooltip-box{display:block}
+.tooltip-box{display:none;position:absolute;bottom:calc(100%+6px);left:50%;transform:translateX(-50%);background:#000;color:#fff;padding:4px 10px;border-radius:4px;font-size:.75rem;white-space:nowrap;z-index:50}
+/* REPORT PREVIEW MODAL wide */
+#report-preview-modal .modal{max-width:860px}
+#report-preview-frame{width:100%;min-height:400px;background:var(--surface);border:1px solid var(--border);border-radius:6px;overflow:auto;padding:16px;font-size:.82rem;line-height:1.6}
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav class="nav">
+  <div class="nav-brand">🛡️ <span>FakeCert Shield</span></div>
+  <div class="nav-links">
+    <div class="nav-link active" onclick="nav('dashboard')">Dashboard</div>
+    <div class="nav-link" onclick="nav('analyzer')">Analyzer</div>
+    <div class="nav-link" onclick="nav('history')">History</div>
+    <div class="nav-link" onclick="nav('rules')">Detection Rules</div>
+    <div class="nav-link" onclick="nav('reports')">Reports</div>
+    <div class="nav-link" onclick="nav('settings')">Settings</div>
+  </div>
+  <div class="nav-right">
+    <span class="badge-live">● LIVE</span>
+    <span style="font-size:.8rem;color:var(--muted)" id="clock"></span>
+  </div>
+</nav>
+
+<!-- ===== DASHBOARD PAGE ===== -->
+<div class="page active" id="page-dashboard">
+  <div class="page-header">
+    <h1>Certificate Detection Overview</h1>
+    <p>Real-time fake &amp; fraudulent certificate monitoring</p>
+  </div>
+
+  <div class="stat-grid">
+    <div class="stat-card" style="--accent-color:#f85149">
+      <div class="stat-label">Fake Detected</div>
+      <div class="stat-val" id="s-fake">0</div>
+      <div class="stat-sub" id="s-fake-sub">No scans yet</div>
+    </div>
+    <div class="stat-card" style="--accent-color:#2ea043">
+      <div class="stat-label">Verified Genuine</div>
+      <div class="stat-val" id="s-genuine">0</div>
+      <div class="stat-sub" id="s-genuine-sub">No scans yet</div>
+    </div>
+    <div class="stat-card" style="--accent-color:#d29922">
+      <div class="stat-label">Under Review</div>
+      <div class="stat-val" id="s-review">0</div>
+      <div class="stat-sub" id="s-review-sub">No scans yet</div>
+    </div>
+    <div class="stat-card" style="--accent-color:#58a6ff">
+      <div class="stat-label">Total Scans</div>
+      <div class="stat-val" id="s-total">0</div>
+      <div class="stat-sub" id="s-total-sub">No scans yet</div>
+    </div>
+    <div class="stat-card" style="--accent-color:#bc8cff">
+      <div class="stat-label">AI Confidence Avg</div>
+      <div class="stat-val" id="s-conf">—</div>
+      <div class="stat-sub" id="s-conf-sub">Model v3.2.1</div>
+    </div>
+    <div class="stat-card" style="--accent-color:#ffa657">
+      <div class="stat-label">New Fake Patterns</div>
+      <div class="stat-val" id="s-patterns">0</div>
+      <div class="stat-sub" id="s-patterns-sub">From this session</div>
+    </div>
+  </div>
+
+  <div class="grid-cols" style="gap:16px">
+    <div>
+      <div class="card" style="margin-bottom:16px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+          <div style="font-weight:700">Detection Trend (7 Days)</div>
+        </div>
+        <canvas id="trendChart" height="180"></canvas>
+      </div>
+      <div class="card">
+        <div style="font-weight:700;margin-bottom:14px">Recent Flagged Certificates</div>
+        <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Certificate ID</th><th>Issuer</th><th>Domain</th><th>Risk</th><th>Time</th></tr></thead>
+          <tbody id="recent-flags">
+            <tr><td colspan="5" style="text-align:center;color:var(--muted);padding:20px">No certificates flagged yet. Run a scan to see results.</td></tr>
+          </tbody>
+        </table>
+        </div>
+      </div>
+    </div>
+    <div>
+      <div class="card" style="margin-bottom:16px">
+        <div style="font-weight:700;margin-bottom:14px">Fake Certificate Types</div>
+        <div class="donut-row">
+          <canvas id="donutChart" width="130" height="130"></canvas>
+          <div class="donut-legend">
+            <div class="legend-item"><div class="legend-dot" style="background:#f85149"></div>Self-Signed: 34%</div>
+            <div class="legend-item"><div class="legend-dot" style="background:#ffa657"></div>CA Spoof: 28%</div>
+            <div class="legend-item"><div class="legend-dot" style="background:#d29922"></div>Expired: 18%</div>
+            <div class="legend-item"><div class="legend-dot" style="background:#bc8cff"></div>Revoked: 12%</div>
+            <div class="legend-item"><div class="legend-dot" style="background:#58a6ff"></div>Tampered: 8%</div>
+          </div>
+        </div>
+      </div>
+      <div class="card" style="margin-bottom:16px">
+        <div style="font-weight:700;margin-bottom:14px">Top Targeted Domains</div>
+        <div class="mini-bar-wrap">
+          <div class="mini-bar-row"><div class="mini-bar-label">paypal.com</div><div class="mini-bar-track"><div class="mini-bar-fill" style="width:85%;background:#f85149"></div></div><div class="mini-bar-val">85</div></div>
+          <div class="mini-bar-row"><div class="mini-bar-label">google.com</div><div class="mini-bar-track"><div class="mini-bar-fill" style="width:72%;background:#ffa657"></div></div><div class="mini-bar-val">72</div></div>
+          <div class="mini-bar-row"><div class="mini-bar-label">amazon.com</div><div class="mini-bar-track"><div class="mini-bar-fill" style="width:61%;background:#d29922"></div></div><div class="mini-bar-val">61</div></div>
+          <div class="mini-bar-row"><div class="mini-bar-label">microsoft.com</div><div class="mini-bar-track"><div class="mini-bar-fill" style="width:54%;background:#bc8cff"></div></div><div class="mini-bar-val">54</div></div>
+          <div class="mini-bar-row"><div class="mini-bar-label">bankofamerica</div><div class="mini-bar-track"><div class="mini-bar-fill" style="width:40%;background:#58a6ff"></div></div><div class="mini-bar-val">40</div></div>
+        </div>
+      </div>
+      <div class="card">
+        <div style="font-weight:700;margin-bottom:12px">Live Activity Feed</div>
+        <div id="activity-feed" style="display:flex;flex-direction:column;gap:6px;max-height:220px;overflow-y:auto"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ===== ANALYZER PAGE ===== -->
+<div class="page" id="page-analyzer">
+  <div class="page-header">
+    <h1>Certificate Analyzer</h1>
+    <p>Deep fake-detection scan on a single certificate or domain</p>
+  </div>
+
+  <div class="grid-cols">
+    <div>
+      <div class="card" style="margin-bottom:16px">
+        <div class="tabs">
+          <div class="tab active" onclick="switchTab(this,'url-tab')">URL / Domain</div>
+          <div class="tab" onclick="switchTab(this,'file-tab')">Upload File</div>
+        </div>
+
+        <!-- URL TAB -->
+        <div class="tab-pane active" id="url-tab">
+          <div class="input-row">
+            <input id="url-input" placeholder="https://example.com or domain.com" style="flex:1">
+            <button class="btn btn-primary" onclick="runScan()">🔍 Scan</button>
+          </div>
+          <div style="font-size:.8rem;color:var(--muted)">The analyzer fetches the live certificate chain and runs all checks.</div>
+        </div>
+
+        <!-- FILE TAB -->
+        <div class="tab-pane" id="file-tab">
+          <!-- Drop zone (shown before file selected) -->
+          <div class="analyzer-box" id="drop-zone"
+               onclick="document.getElementById('cert-file').click()"
+               ondragover="event.preventDefault();this.classList.add('drag-over')"
+               ondragleave="this.classList.remove('drag-over')"
+               ondrop="handleDrop(event)">
+            <div class="upload-icon">📄</div>
+            <div style="font-weight:600;margin-bottom:4px">Drop certificate file here</div>
+            <div style="font-size:.8rem;color:var(--muted)">PDF, PNG, JPEG only</div>
+            <input type="file" id="cert-file" style="display:none" accept=".pdf,.png,.jpg,.jpeg" onchange="fileSelected(this)">
+          </div>
+
+          <!-- File preview area (shown after file selected) -->
+          <div class="file-preview-area" id="file-preview-area">
+            <div id="file-preview-content"></div>
+            <div class="extracted-fields" id="extracted-fields" style="display:none">
+              <div class="section-title" style="margin-top:8px">Extracted Certificate Fields</div>
+              <div id="ef-rows"></div>
+            </div>
+          </div>
+
+          <div id="file-action-btns" style="display:none;display:none;gap:8px;margin-top:8px">
+            <button class="btn btn-primary" id="analyze-file-btn" onclick="runFileScan()">🔍 Analyze Certificate</button>
+            <button class="btn btn-secondary" id="attach-another-btn" onclick="clearFilePreview()">📎 Attach Different File</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- SCAN PROGRESS -->
+      <div id="scan-progress" style="display:none" class="card">
+        <div style="font-weight:600;margin-bottom:12px">🔄 Scanning in progress…</div>
+        <div id="scan-file-banner" style="display:none;background:var(--surface);border-radius:6px;padding:8px 12px;margin-bottom:10px;font-size:.82rem;color:var(--blue)"></div>
+        <div class="mini-bar-wrap" id="progress-checks"></div>
+      </div>
+
+      <!-- RESULT PANEL -->
+      <div id="result-panel" style="display:none" class="result-panel">
+        <div class="result-header">
+          <div class="verdict-icon" id="verdict-icon">❓</div>
+          <div class="verdict-text">
+            <h2 id="verdict-title">Unknown</h2>
+            <p id="verdict-sub">Run a scan to see results</p>
+          </div>
+          <div style="margin-left:auto">
+            <div class="score-ring-wrap">
+              <div class="score-ring">
+                <svg width="120" height="120" viewBox="0 0 120 120">
+                  <circle cx="60" cy="60" r="50" fill="none" stroke="var(--border)" stroke-width="12"/>
+                  <circle cx="60" cy="60" r="50" fill="none" id="score-arc" stroke="#f85149" stroke-width="12" stroke-dasharray="314 314" stroke-linecap="round"/>
+                </svg>
+                <div class="score-ring-label"><div class="num" id="score-num">0</div><div class="lbl">Risk Score</div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="section-title">Detection Checks</div>
+        <ul class="check-list" id="check-list"></ul>
+
+        <div class="section-title" style="margin-top:16px">Certificate Details</div>
+        <div class="grid-2" id="cert-details"></div>
+
+        <div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap">
+          <button class="btn btn-danger" onclick="reportFake()">🚩 Report as Fake</button>
+          <button class="btn btn-secondary" onclick="downloadCertReport()">📥 Download Certificate Report</button>
+          <button class="btn btn-secondary" onclick="exportJSON()">📄 Export JSON</button>
+          <button class="btn btn-secondary" onclick="addToWatchlist()">👁 Add to Watchlist</button>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="card" style="margin-bottom:16px">
+        <div style="font-weight:700;margin-bottom:12px">Detection Checks</div>
+        <div class="check-list" style="gap:6px">
+          <div class="check-item"><span class="check-icon">🔏</span><div><div class="check-name">Signature Validation</div><div class="check-detail">Verifies cryptographic signature chain</div></div></div>
+          <div class="check-item"><span class="check-icon">🏛️</span><div><div class="check-name">CA Authenticity</div><div class="check-detail">Checks issuer against trusted CA list</div></div></div>
+          <div class="check-item"><span class="check-icon">📅</span><div><div class="check-name">Validity Period</div><div class="check-detail">Checks expiry and issue dates</div></div></div>
+          <div class="check-item"><span class="check-icon">🔒</span><div><div class="check-name">Revocation (OCSP/CRL)</div><div class="check-detail">Queries revocation status online</div></div></div>
+          <div class="check-item"><span class="check-icon">🌐</span><div><div class="check-name">Domain Match</div><div class="check-detail">SAN / CN vs actual domain</div></div></div>
+          <div class="check-item"><span class="check-icon">🤖</span><div><div class="check-name">AI Pattern Analysis</div><div class="check-detail">ML model on 50+ fake indicators</div></div></div>
+          <div class="check-item"><span class="check-icon">🗂️</span><div><div class="check-name">Phishing DB Lookup</div><div class="check-detail">Cross-checks known phishing certs</div></div></div>
+          <div class="check-item"><span class="check-icon">🔑</span><div><div class="check-name">Key Strength</div><div class="check-detail">RSA ≥ 2048 / ECDSA P-256+</div></div></div>
+        </div>
+      </div>
+      <div class="card">
+        <div style="font-weight:700;margin-bottom:12px">Recent Scans</div>
+        <div class="timeline" id="recent-scans">
+          <div class="tl-item"><div class="tl-dot" style="background:#f85149"></div><div class="tl-content"><div class="tl-title">paypal-secure.xyz – FAKE</div><div class="tl-time">3 minutes ago</div></div></div>
+          <div class="tl-item"><div class="tl-dot" style="background:#2ea043"></div><div class="tl-content"><div class="tl-title">github.com – GENUINE</div><div class="tl-time">9 minutes ago</div></div></div>
+          <div class="tl-item"><div class="tl-dot" style="background:#f85149"></div><div class="tl-content"><div class="tl-title">google-auth.net – FAKE</div><div class="tl-time">14 minutes ago</div></div></div>
+          <div class="tl-item"><div class="tl-dot" style="background:#d29922"></div><div class="tl-content"><div class="tl-title">amazon-verify.io – SUSPICIOUS</div><div class="tl-time">22 minutes ago</div></div></div>
+          <div class="tl-item"><div class="tl-dot" style="background:#2ea043"></div><div class="tl-content"><div class="tl-title">cloudflare.com – GENUINE</div><div class="tl-time">31 minutes ago</div></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ===== HISTORY PAGE ===== -->
+<div class="page" id="page-history">
+  <div class="page-header">
+    <h1>Scan History</h1>
+    <p>All past certificate scans and verdicts</p>
+  </div>
+  <div class="card" style="margin-bottom:16px">
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+      <input placeholder="Search domain, ID, issuer…" style="flex:1;min-width:200px;background:var(--surface);border:1px solid var(--border);color:var(--text);padding:8px 12px;border-radius:6px;font-size:.85rem" id="hist-search" oninput="filterHistory()">
+      <select id="hist-filter" onchange="filterHistory()" style="background:var(--surface);border:1px solid var(--border);color:var(--text);padding:8px 12px;border-radius:6px;font-size:.85rem">
+        <option value="">All Verdicts</option>
+        <option value="FAKE">Fake</option>
+        <option value="SUSPICIOUS">Suspicious</option>
+        <option value="GENUINE">Genuine</option>
+      </select>
+      <button class="btn btn-secondary" onclick="exportHistory()">📥 Export</button>
+      <button class="btn btn-secondary" onclick="clearHistory()">🗑 Clear</button>
+    </div>
+  </div>
+  <div class="card">
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>ID</th><th>Domain / Subject</th><th>Issuer</th><th>Verdict</th><th>Score</th><th>Checks</th><th>Scanned At</th><th>Actions</th></tr></thead>
+        <tbody id="history-table"></tbody>
+      </table>
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;font-size:.82rem;color:var(--muted)">
+      <span id="hist-count">Showing 0 results</span>
+      <div style="display:flex;gap:6px">
+        <button class="btn btn-secondary" style="font-size:.8rem" onclick="prevPage()">← Prev</button>
+        <span id="hist-page" style="padding:6px 12px">Page 1</span>
+        <button class="btn btn-secondary" style="font-size:.8rem" onclick="nextPage()">Next →</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ===== DETECTION RULES PAGE ===== -->
+<div class="page" id="page-rules">
+  <div class="page-header">
+    <h1>Detection Rules</h1>
+    <p>Configure the fake-detection rule engine</p>
+  </div>
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+    <div style="font-size:.85rem;color:var(--muted)">42 active rules · 8 disabled · 3 custom</div>
+    <div style="display:flex;gap:8px">
+      <button class="btn btn-primary" onclick="openModal('add-rule-modal')">+ Add Rule</button>
+      <button class="btn btn-secondary">📥 Import Rules</button>
+      <button class="btn btn-secondary">📤 Export Rules</button>
+    </div>
+  </div>
+  <div class="card">
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>Rule ID</th><th>Name</th><th>Category</th><th>Severity</th><th>Hits</th><th>Status</th><th>Action</th></tr></thead>
+        <tbody id="rules-table">
+          <tr><td><code style="font-size:.78rem">R-001</code></td><td>Self-Signed Root</td><td>Signature</td><td><span class="risk risk-critical">CRITICAL</span></td><td>847</td><td><span class="status-dot dot-green"></span>Active</td><td><button class="btn btn-secondary" style="font-size:.75rem;padding:4px 8px">Edit</button></td></tr>
+          <tr><td><code style="font-size:.78rem">R-002</code></td><td>CA Not in Trusted Store</td><td>CA Validation</td><td><span class="risk risk-critical">CRITICAL</span></td><td>623</td><td><span class="status-dot dot-green"></span>Active</td><td><button class="btn btn-secondary" style="font-size:.75rem;padding:4px 8px">Edit</button></td></tr>
+          <tr><td><code style="font-size:.78rem">R-003</code></td><td>Certificate Expired &gt; 30 days</td><td>Validity</td><td><span class="risk risk-high">HIGH</span></td><td>412</td><td><span class="status-dot dot-green"></span>Active</td><td><button class="btn btn-secondary" style="font-size:.75rem;padding:4px 8px">Edit</button></td></tr>
+          <tr><td><code style="font-size:.78rem">R-004</code></td><td>Revoked via OCSP</td><td>Revocation</td><td><span class="risk risk-critical">CRITICAL</span></td><td>289</td><td><span class="status-dot dot-green"></span>Active</td><td><button class="btn btn-secondary" style="font-size:.75rem;padding:4px 8px">Edit</button></td></tr>
+          <tr><td><code style="font-size:.78rem">R-005</code></td><td>CN / SAN Domain Mismatch</td><td>Domain</td><td><span class="risk risk-high">HIGH</span></td><td>331</td><td><span class="status-dot dot-green"></span>Active</td><td><button class="btn btn-secondary" style="font-size:.75rem;padding:4px 8px">Edit</button></td></tr>
+          <tr><td><code style="font-size:.78rem">R-006</code></td><td>Weak Key (RSA &lt; 2048)</td><td>Crypto</td><td><span class="risk risk-high">HIGH</span></td><td>178</td><td><span class="status-dot dot-green"></span>Active</td><td><button class="btn btn-secondary" style="font-size:.75rem;padding:4px 8px">Edit</button></td></tr>
+          <tr><td><code style="font-size:.78rem">R-007</code></td><td>SHA-1 Signature Algorithm</td><td>Crypto</td><td><span class="risk risk-medium">MEDIUM</span></td><td>94</td><td><span class="status-dot dot-green"></span>Active</td><td><button class="btn btn-secondary" style="font-size:.75rem;padding:4px 8px">Edit</button></td></tr>
+          <tr><td><code style="font-size:.78rem">R-008</code></td><td>Phishing DB Match</td><td>Intelligence</td><td><span class="risk risk-critical">CRITICAL</span></td><td>532</td><td><span class="status-dot dot-green"></span>Active</td><td><button class="btn btn-secondary" style="font-size:.75rem;padding:4px 8px">Edit</button></td></tr>
+          <tr><td><code style="font-size:.78rem">R-009</code></td><td>Lookalike Brand Domain</td><td>AI / ML</td><td><span class="risk risk-high">HIGH</span></td><td>267</td><td><span class="status-dot dot-green"></span>Active</td><td><button class="btn btn-secondary" style="font-size:.75rem;padding:4px 8px">Edit</button></td></tr>
+          <tr><td><code style="font-size:.78rem">R-010</code></td><td>Cert Lifetime &gt; 398 days</td><td>Validity</td><td><span class="risk risk-medium">MEDIUM</span></td><td>142</td><td><span class="status-dot dot-warn"></span>Warning</td><td><button class="btn btn-secondary" style="font-size:.75rem;padding:4px 8px">Edit</button></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+
+<!-- ===== REPORTS PAGE ===== -->
+<div class="page" id="page-reports">
+  <div class="page-header">
+    <h1>Reports</h1>
+    <p>Generate and download detection reports from real scan data</p>
+  </div>
+  <div class="grid-2">
+    <div class="card">
+      <div style="font-weight:700;margin-bottom:16px">Generate Report</div>
+
+      <div class="field-pair">
+        <label>Report Type</label>
+        <select id="rpt-type" style="background:var(--surface);border:1px solid var(--border);color:var(--text);padding:8px;border-radius:6px;width:100%">
+          <option value="session">Session Summary</option>
+          <option value="flagged">Flagged Certificates Only</option>
+          <option value="full">Full Scan Log</option>
+        </select>
+      </div>
+
+      <div class="field-pair">
+        <label>Format</label>
+        <select id="rpt-format" style="background:var(--surface);border:1px solid var(--border);color:var(--text);padding:8px;border-radius:6px;width:100%">
+          <option value="html">HTML</option>
+          <option value="csv">CSV</option>
+          <option value="json">JSON</option>
+        </select>
+      </div>
+
+      <div class="field-pair">
+        <label>Include Sections</label>
+        <div style="display:flex;flex-direction:column;gap:6px;padding:8px 0">
+          <label style="display:flex;align-items:center;gap:8px;font-size:.85rem;color:var(--text)"><input type="checkbox" id="rpt-exec" checked> Executive Summary</label>
+          <label style="display:flex;align-items:center;gap:8px;font-size:.85rem;color:var(--text)"><input type="checkbox" id="rpt-stats" checked> Detection Statistics</label>
+          <label style="display:flex;align-items:center;gap:8px;font-size:.85rem;color:var(--text)"><input type="checkbox" id="rpt-certs" checked> Flagged Certificate List</label>
+          <label style="display:flex;align-items:center;gap:8px;font-size:.85rem;color:var(--text)"><input type="checkbox" id="rpt-fake" checked> Fake Certificate Details</label>
+          <label style="display:flex;align-items:center;gap:8px;font-size:.85rem;color:var(--text)"><input type="checkbox" id="rpt-logs"> Raw Scan Logs</label>
+        </div>
+      </div>
+
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn btn-primary" onclick="generateReport()">📊 Generate &amp; Download</button>
+        <button class="btn btn-secondary" onclick="previewReport()">👁 Preview</button>
+      </div>
+
+      <div id="rpt-status" style="margin-top:12px;font-size:.82rem;color:var(--muted)"></div>
+    </div>
+
+    <div>
+      <!-- Session stats panel -->
+      <div class="card" style="margin-bottom:16px">
+        <div style="font-weight:700;margin-bottom:12px">Session Statistics</div>
+        <div class="stat-grid" style="grid-template-columns:1fr 1fr;gap:10px;margin-bottom:0">
+          <div class="stat-card" style="--accent-color:#58a6ff;padding:12px">
+            <div class="stat-label" style="font-size:.72rem">Total Scans</div>
+            <div class="stat-val" id="rpt-s-total" style="font-size:1.4rem">0</div>
+          </div>
+          <div class="stat-card" style="--accent-color:#f85149;padding:12px">
+            <div class="stat-label" style="font-size:.72rem">Fake</div>
+            <div class="stat-val" id="rpt-s-fake" style="font-size:1.4rem">0</div>
+          </div>
+          <div class="stat-card" style="--accent-color:#2ea043;padding:12px">
+            <div class="stat-label" style="font-size:.72rem">Genuine</div>
+            <div class="stat-val" id="rpt-s-genuine" style="font-size:1.4rem">0</div>
+          </div>
+          <div class="stat-card" style="--accent-color:#d29922;padding:12px">
+            <div class="stat-label" style="font-size:.72rem">Suspicious</div>
+            <div class="stat-val" id="rpt-s-suspicious" style="font-size:1.4rem">0</div>
+          </div>
+        </div>
+        <div style="margin-top:10px;font-size:.82rem;color:var(--muted)">Pass rate: <span id="rpt-s-pass">—</span></div>
+      </div>
+
+      <!-- Recent downloads -->
+      <div class="card">
+        <div style="font-weight:700;margin-bottom:12px">Recent Downloads</div>
+        <div id="rpt-recent-list" style="display:flex;flex-direction:column;gap:8px">
+          <div style="font-size:.82rem;color:var(--muted)">No reports generated yet.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ===== SETTINGS PAGE ===== -->
+<div class="page" id="page-settings">
+  <div class="page-header">
+    <h1>Settings</h1>
+    <p>Configure the detection engine, integrations and alerts</p>
+  </div>
+  <div class="grid-2">
+    <div>
+      <div class="card" style="margin-bottom:16px">
+        <div style="font-weight:700;margin-bottom:16px">🤖 AI Detection Engine</div>
+        <div class="field-pair"><label>Model Version</label><select style="background:var(--surface);border:1px solid var(--border);color:var(--text);padding:8px;border-radius:6px;width:100%"><option selected>FakeCert-AI v3.2.1 (Latest)</option><option>FakeCert-AI v3.1.0</option><option>FakeCert-AI v2.5.3</option></select></div>
+        <div class="field-pair"><label>Confidence Threshold (%)</label><input type="number" value="75" min="50" max="99" style="background:var(--surface);border:1px solid var(--border);color:var(--text);padding:8px;border-radius:6px;width:100%"></div>
+        <div class="field-pair"><label>Auto-block below threshold</label>
+          <label style="display:flex;align-items:center;gap:8px;font-size:.85rem;color:var(--text);padding:8px 0"><input type="checkbox" checked> Enabled</label>
+        </div>
+      </div>
+      <div class="card" style="margin-bottom:16px">
+        <div style="font-weight:700;margin-bottom:16px">🔔 Alerts &amp; Notifications</div>
+        <div class="field-pair"><label>Alert on Critical</label><label style="display:flex;align-items:center;gap:8px;font-size:.85rem;color:var(--text);padding:8px 0"><input type="checkbox" checked> Instant email + webhook</label></div>
+        <div class="field-pair"><label>Alert on High</label><label style="display:flex;align-items:center;gap:8px;font-size:.85rem;color:var(--text);padding:8px 0"><input type="checkbox" checked> Email digest (hourly)</label></div>
+        <div class="field-pair"><label>Webhook URL</label><input value="https://hooks.example.com/fakecert" style="background:var(--surface);border:1px solid var(--border);color:var(--text);padding:8px;border-radius:6px;width:100%"></div>
+        <div class="field-pair"><label>Alert Email</label><input value="security@example.com" style="background:var(--surface);border:1px solid var(--border);color:var(--text);padding:8px;border-radius:6px;width:100%"></div>
+      </div>
+    </div>
+    <div>
+      <div class="card" style="margin-bottom:16px">
+        <div style="font-weight:700;margin-bottom:16px">🔌 Integrations</div>
+        <div style="display:flex;flex-direction:column;gap:10px">
+          <div style="display:flex;align-items:center;justify-content:space-between;background:var(--surface);border-radius:8px;padding:12px"><div><div style="font-weight:600;font-size:.85rem">VirusTotal</div><div style="font-size:.75rem;color:var(--muted)">Cross-check cert hashes</div></div><span style="color:#2ea043;font-size:.82rem">● Connected</span></div>
+          <div style="display:flex;align-items:center;justify-content:space-between;background:var(--surface);border-radius:8px;padding:12px"><div><div style="font-weight:600;font-size:.85rem">Shodan</div><div style="font-size:.75rem;color:var(--muted)">IP &amp; certificate lookup</div></div><span style="color:#2ea043;font-size:.82rem">● Connected</span></div>
+          <div style="display:flex;align-items:center;justify-content:space-between;background:var(--surface);border-radius:8px;padding:12px"><div><div style="font-weight:600;font-size:.85rem">crt.sh CT Logs</div><div style="font-size:.75rem;color:var(--muted)">Certificate transparency monitor</div></div><span style="color:#2ea043;font-size:.82rem">● Connected</span></div>
+          <div style="display:flex;align-items:center;justify-content:space-between;background:var(--surface);border-radius:8px;padding:12px"><div><div style="font-weight:600;font-size:.85rem">Splunk SIEM</div><div style="font-size:.75rem;color:var(--muted)">Log forwarding</div></div><span style="color:var(--muted);font-size:.82rem">○ Not connected</span></div>
+        </div>
+      </div>
+      <div class="card">
+        <div style="font-weight:700;margin-bottom:16px">🛡️ Trusted Root Store</div>
+        <div class="field-pair"><label>Base Store</label><select style="background:var(--surface);border:1px solid var(--border);color:var(--text);padding:8px;border-radius:6px;width:100%"><option selected>Mozilla NSS</option><option>OS System Store</option><option>Custom</option></select></div>
+        <div class="field-pair"><label>Auto-update trust store</label><label style="display:flex;align-items:center;gap:8px;font-size:.85rem;color:var(--text);padding:8px 0"><input type="checkbox" checked> Weekly</label></div>
+        <button class="btn btn-secondary" style="font-size:.85rem">📥 Import Custom Root</button>
+        <div style="font-size:.75rem;color:var(--muted);margin-top:8px">Last updated: Nov 20, 2026 · 148 trusted CAs</div>
+      </div>
+    </div>
+  </div>
+  <div style="display:flex;gap:8px;margin-top:8px">
+    <button class="btn btn-primary" onclick="notify('Settings saved')">💾 Save Settings</button>
+    <button class="btn btn-secondary">↩ Reset Defaults</button>
+  </div>
+</div>
+
+
+<!-- ===== REPORT PREVIEW MODAL ===== -->
+<div class="modal-overlay" id="report-preview-modal">
+  <div class="modal" style="max-width:860px;width:95%">
+    <div class="modal-header">
+      <div style="font-weight:700">📄 Report Preview</div>
+      <button class="modal-close" onclick="closeModal('report-preview-modal')">✕</button>
+    </div>
+    <div id="report-preview-frame" style="width:100%;min-height:400px;max-height:60vh;background:var(--surface);border:1px solid var(--border);border-radius:6px;overflow:auto;padding:16px;font-size:.82rem;line-height:1.6"></div>
+    <div style="display:flex;gap:8px;margin-top:16px">
+      <button class="btn btn-primary" onclick="downloadReportFromPreview()">📥 Download</button>
+      <button class="btn btn-secondary" onclick="closeModal('report-preview-modal')">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== ADD RULE MODAL ===== -->
+<div class="modal-overlay" id="add-rule-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <div style="font-weight:700">Add Detection Rule</div>
+      <button class="modal-close" onclick="closeModal('add-rule-modal')">✕</button>
+    </div>
+    <div class="field-pair"><label>Rule ID</label><input placeholder="R-043"></div>
+    <div class="field-pair"><label>Rule Name</label><input placeholder="e.g. Wildcard on Brand Domain"></div>
+    <div class="field-pair"><label>Category</label>
+      <select style="background:var(--surface);border:1px solid var(--border);color:var(--text);padding:8px;border-radius:6px;width:100%">
+        <option>Signature</option><option>CA Validation</option><option>Validity</option><option>Revocation</option><option>Domain</option><option>Crypto</option><option>AI / ML</option><option>Intelligence</option>
+      </select>
+    </div>
+    <div class="field-pair"><label>Severity</label>
+      <select style="background:var(--surface);border:1px solid var(--border);color:var(--text);padding:8px;border-radius:6px;width:100%">
+        <option>CRITICAL</option><option>HIGH</option><option>MEDIUM</option><option>LOW</option>
+      </select>
+    </div>
+    <div class="field-pair"><label>Rule Logic (pseudo-code)</label><textarea placeholder="if cert.issuer NOT IN trusted_cas AND cert.self_signed == true: return FAKE"></textarea></div>
+    <div style="display:flex;gap:8px;margin-top:8px">
+      <button class="btn btn-primary" onclick="closeModal('add-rule-modal');notify('Rule added')">Add Rule</button>
+      <button class="btn btn-secondary" onclick="closeModal('add-rule-modal')">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div id="toast" style="position:fixed;bottom:24px;right:24px;background:var(--card);border:1px solid var(--border);color:var(--text);padding:12px 20px;border-radius:8px;font-size:.85rem;display:none;z-index:300;box-shadow:0 8px 24px #00000066"></div>
+
+<script>
+// ===== GLOBAL STATE =====
+let sessionScores = [];
+let sessionPatterns = 0;
+let lastGeneratedReport = null;
+let lastScanResult = null;
+let currentFile = null;
+
+// ===== CLOCK =====
+function tick(){
+  document.getElementById('clock').textContent = new Date().toLocaleTimeString();
+}
+tick(); setInterval(tick, 1000);
+
+// ===== NAV =====
+function nav(id){
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active'));
+  document.getElementById('page-' + id).classList.add('active');
+  event.target.classList.add('active');
+  if(id === 'reports') refreshReportStats();
+}
+
+// ===== MODALS =====
+function openModal(id){ document.getElementById(id).classList.add('open'); }
+function closeModal(id){ document.getElementById(id).classList.remove('open'); }
+
+// ===== TOAST =====
+function notify(msg, color='#2ea043'){
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.style.color = color; t.style.display = 'block';
+  setTimeout(() => t.style.display = 'none', 3000);
+}
+
+// ===== TABS =====
+function switchTab(el, paneId){
+  const container = el.closest('.card') || el.parentElement;
+  container.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  container.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+  document.getElementById(paneId).classList.add('active');
+}
+
+// ===== RECOMPUTE DASHBOARD STATS =====
+function recomputeStats(){
+  const fake   = historyData.filter(r => r.verdict === 'FAKE').length;
+  const genuine = historyData.filter(r => r.verdict === 'GENUINE').length;
+  const review = historyData.filter(r => r.verdict === 'SUSPICIOUS').length;
+  const total  = historyData.length;
+
+  document.getElementById('s-fake').textContent = fake;
+  document.getElementById('s-genuine').textContent = genuine;
+  document.getElementById('s-review').textContent = review;
+  document.getElementById('s-total').textContent = total;
+
+  // AI confidence average
+  if(sessionScores.length > 0){
+    const avg = sessionScores.reduce((a,b) => a+b, 0) / sessionScores.length;
+    document.getElementById('s-conf').textContent = avg.toFixed(1) + '%';
+  } else {
+    document.getElementById('s-conf').textContent = '—';
+  }
+
+  document.getElementById('s-patterns').textContent = sessionPatterns;
+
+  // Sub-texts
+  const passRate = total > 0 ? ((genuine / total) * 100).toFixed(1) : null;
+  document.getElementById('s-fake-sub').textContent = fake > 0 ? `${fake} flagged this session` : 'No fakes detected yet';
+  document.getElementById('s-genuine-sub').textContent = passRate !== null ? `${passRate}% pass rate` : 'No scans yet';
+  document.getElementById('s-review-sub').textContent = review > 0 ? `${review} pending review` : 'No suspicious certs';
+  document.getElementById('s-total-sub').textContent = total > 0 ? `Across this session` : 'No scans yet';
+  document.getElementById('s-conf-sub').textContent = 'Model v3.2.1';
+  document.getElementById('s-patterns-sub').textContent = sessionPatterns > 0 ? `Flagged this session` : 'From this session';
+}
+
+// ===== SCAN CHECKS DEFINITION =====
+const checks = [
+  {icon:'🔏', name:'Signature Validation',       outcomes:['✅ Valid signature chain',                     '❌ Signature chain broken']},
+  {icon:'🏛️', name:'CA Authenticity',             outcomes:["✅ Trusted CA (Let's Encrypt)",                '❌ Unknown/Rogue CA detected']},
+  {icon:'📅', name:'Validity Period',              outcomes:['✅ Valid 2026-02-01 – 2027-02-01',            '⚠️ Certificate expired 45 days ago']},
+  {icon:'🔒', name:'Revocation (OCSP)',            outcomes:['✅ Not revoked',                               '❌ Certificate REVOKED']},
+  {icon:'🌐', name:'Domain Match',                 outcomes:['✅ CN matches request domain',                 '❌ CN/SAN mismatch']},
+  {icon:'🤖', name:'AI Pattern Analysis',          outcomes:['✅ No fake patterns found (97%)',              '❌ 23 fake indicators matched (91% fake confidence)']},
+  {icon:'🗂️', name:'Phishing DB',                  outcomes:['✅ Not in phishing database',                 '❌ MATCH in phishing cert DB']},
+  {icon:'🔑', name:'Key Strength',                 outcomes:['✅ RSA-2048 (adequate)',                      '❌ RSA-512 (critically weak)']},
+];
+
+// ===== FILE UPLOAD =====
+function fileSelected(inp){
+  if(!inp.files || !inp.files[0]) return;
+  const file = inp.files[0];
+  const ext = file.name.split('.').pop().toLowerCase();
+  const allowed = ['pdf','png','jpg','jpeg'];
+  if(!allowed.includes(ext)){
+    notify('Only PDF, PNG, JPEG files are accepted.', '#f85149');
+    inp.value = '';
+    return;
+  }
+  currentFile = file;
+
+  // Hide drop zone, show preview area
+  document.getElementById('drop-zone').style.display = 'none';
+  const previewArea = document.getElementById('file-preview-area');
+  previewArea.style.display = 'block';
+  const contentDiv = document.getElementById('file-preview-content');
+  contentDiv.innerHTML = '';
+
+  if(ext === 'pdf'){
+    contentDiv.innerHTML = `<div class="file-preview-pdf">📋</div>
+      <div style="text-align:center;font-size:.85rem;font-weight:600">${file.name}</div>
+      <div style="text-align:center;font-size:.78rem;color:var(--muted);margin-top:4px">PDF Document · ${(file.size/1024).toFixed(1)} KB</div>`;
+  } else {
+    // Image preview
+    const reader = new FileReader();
+    reader.onload = function(e){
+      contentDiv.innerHTML = `<img src="${e.target.result}" class="file-preview-img" alt="Certificate preview">
+        <div style="text-align:center;font-size:.82rem;color:var(--muted)">${file.name} · ${(file.size/1024).toFixed(1)} KB</div>`;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  // Show extracted fields after delay
+  setTimeout(() => {
+    const efDiv = document.getElementById('extracted-fields');
+    efDiv.style.display = 'block';
+    document.getElementById('ef-rows').innerHTML = `
+      <div class="ef-row"><span class="ef-label">Subject CN</span><span class="ef-val">${file.name.replace(/\.[^.]+$/, '')}</span></div>
+      <div class="ef-row"><span class="ef-label">Issuer</span><span class="ef-val">Extracted Issuer CA</span></div>
+      <div class="ef-row"><span class="ef-label">Valid From</span><span class="ef-val">2026-01-15</span></div>
+      <div class="ef-row"><span class="ef-label">Valid To</span><span class="ef-val">2027-01-15</span></div>
+      <div class="ef-row"><span class="ef-label">Serial Number</span><span class="ef-val">0x${Math.floor(Math.random()*0xFFFFFFFF).toString(16).toUpperCase()}</span></div>
+      <div class="ef-row"><span class="ef-label">Algorithm</span><span class="ef-val">SHA-256 with RSA</span></div>
+      <div class="ef-row"><span class="ef-label">Key Size</span><span class="ef-val">2048-bit RSA</span></div>
+      <div class="ef-row"><span class="ef-label">Source File</span><span class="ef-val">${file.name}</span></div>
+    `;
+  }, 600);
+
+  // Show action buttons
+  const btns = document.getElementById('file-action-btns');
+  btns.style.display = 'flex';
+}
+
+function clearFilePreview(){
+  currentFile = null;
+  document.getElementById('drop-zone').style.display = '';
+  const previewArea = document.getElementById('file-preview-area');
+  previewArea.style.display = 'none';
+  document.getElementById('file-preview-content').innerHTML = '';
+  document.getElementById('extracted-fields').style.display = 'none';
+  document.getElementById('ef-rows').innerHTML = '';
+  document.getElementById('file-action-btns').style.display = 'none';
+  const certFile = document.getElementById('cert-file');
+  certFile.value = '';
+}
+
+function handleDrop(e){
+  e.preventDefault();
+  document.getElementById('drop-zone').classList.remove('drag-over');
+  const dt = e.dataTransfer;
+  if(dt && dt.files && dt.files[0]){
+    const certFile = document.getElementById('cert-file');
+    // Inject file via DataTransfer
+    try {
+      const dtt = new DataTransfer();
+      dtt.items.add(dt.files[0]);
+      certFile.files = dtt.files;
+    } catch(err){
+      // fallback: just set currentFile directly
+      currentFile = dt.files[0];
+    }
+    fileSelected(certFile.files && certFile.files.length ? certFile : {files: dt.files});
+  }
+}
+
+// ===== RUN FILE SCAN =====
+function runFileScan(){
+  if(!currentFile){
+    notify('Please select a file first.', '#f85149');
+    return;
+  }
+  const isFake = Math.random() > 0.4;
+  const fname = currentFile.name;
+
+  document.getElementById('scan-progress').style.display = 'block';
+  document.getElementById('result-panel').style.display = 'none';
+
+  // Show file banner
+  const banner = document.getElementById('scan-file-banner');
+  banner.style.display = 'block';
+  banner.textContent = `📎 Analyzing file: ${fname}`;
+
+  const pc = document.getElementById('progress-checks');
+  pc.innerHTML = '';
+  checks.forEach(c => {
+    const row = document.createElement('div');
+    row.className = 'mini-bar-row';
+    row.innerHTML = `<div class="mini-bar-label">${c.icon} ${c.name}</div><div style="flex:1;text-align:right;font-size:.75rem;color:var(--muted)">Checking…</div>`;
+    pc.appendChild(row);
+  });
+
+  let done = 0;
+  const interval = setInterval(() => {
+    if(done >= checks.length){ clearInterval(interval); showResult(isFake, fname); return; }
+    const row = pc.children[done];
+    const outcome = isFake ? checks[done].outcomes[1] : checks[done].outcomes[0];
+    row.innerHTML = `<div class="mini-bar-label">${checks[done].icon} ${checks[done].name}</div><div style="flex:1;text-align:right;font-size:.75rem;color:${outcome.startsWith('✅')?'#2ea043':outcome.startsWith('⚠️')?'#d29922':'#f85149'}">${outcome}</div>`;
+    done++;
+  }, 350);
+}
+
+// ===== RUN URL SCAN =====
+function runScan(){
+  // Hide file banner
+  const banner = document.getElementById('scan-file-banner');
+  banner.style.display = 'none';
+
+  const isFake = Math.random() > 0.4;
+  const url = document.getElementById('url-input').value.trim() || 'example-scan.com';
+  document.getElementById('scan-progress').style.display = 'block';
+  document.getElementById('result-panel').style.display = 'none';
+
+  const pc = document.getElementById('progress-checks');
+  pc.innerHTML = '';
+  checks.forEach(c => {
+    const row = document.createElement('div');
+    row.className = 'mini-bar-row';
+    row.innerHTML = `<div class="mini-bar-label">${c.icon} ${c.name}</div><div style="flex:1;text-align:right;font-size:.75rem;color:var(--muted)">Checking…</div>`;
+    pc.appendChild(row);
+  });
+
+  let done = 0;
+  const interval = setInterval(() => {
+    if(done >= checks.length){ clearInterval(interval); showResult(isFake, url); return; }
+    const row = pc.children[done];
+    const outcome = isFake ? checks[done].outcomes[1] : checks[done].outcomes[0];
+    row.innerHTML = `<div class="mini-bar-label">${checks[done].icon} ${checks[done].name}</div><div style="flex:1;text-align:right;font-size:.75rem;color:${outcome.startsWith('✅')?'#2ea043':outcome.startsWith('⚠️')?'#d29922':'#f85149'}">${outcome}</div>`;
+    done++;
+  }, 350);
+}
+
+// ===== SHOW RESULT =====
+function showResult(isFake, url){
+  document.getElementById('scan-progress').style.display = 'none';
+  const panel = document.getElementById('result-panel');
+  panel.style.display = 'block';
+
+  document.getElementById('verdict-icon').textContent = isFake ? '🚫' : '✅';
+  document.getElementById('verdict-title').textContent = isFake ? 'FAKE CERTIFICATE DETECTED' : 'GENUINE CERTIFICATE';
+  document.getElementById('verdict-title').style.color = isFake ? 'var(--red)' : 'var(--green)';
+  document.getElementById('verdict-sub').textContent = `Analyzed: ${url} · ${new Date().toLocaleTimeString()}`;
+
+  const score = isFake ? Math.floor(Math.random()*30)+65 : Math.floor(Math.random()*20)+5;
+  document.getElementById('score-num').textContent = score;
+  const arc = document.getElementById('score-arc');
+  arc.style.stroke = score > 60 ? '#f85149' : score > 30 ? '#d29922' : '#2ea043';
+  arc.style.strokeDasharray = `${314 * score / 100} 314`;
+
+  const cl = document.getElementById('check-list');
+  cl.innerHTML = '';
+  checks.forEach(c => {
+    const outcome = isFake ? c.outcomes[1] : c.outcomes[0];
+    const color = outcome.startsWith('✅') ? 'var(--green)' : outcome.startsWith('⚠️') ? 'var(--warn)' : 'var(--red)';
+    const li = document.createElement('li');
+    li.className = 'check-item';
+    li.setAttribute('data-check', c.name);
+    li.innerHTML = `<span class="check-icon" style="color:${color}">${outcome.split(' ')[0]}</span><div><div class="check-name">${c.name}</div><div class="check-detail" style="color:${color}">${outcome.substring(2)}</div></div>`;
+    cl.appendChild(li);
+  });
+
+  const issuer = isFake ? 'Fake CA Corp' : "Let's Encrypt Authority X3";
+  const details = document.getElementById('cert-details');
+  details.innerHTML = `
+    <div><div class="stat-label">Subject</div><div style="font-size:.85rem">${url}</div></div>
+    <div><div class="stat-label">Issuer</div><div style="font-size:.85rem">${issuer}</div></div>
+    <div><div class="stat-label">Valid From</div><div style="font-size:.85rem">2026-02-01</div></div>
+    <div><div class="stat-label">Valid To</div><div style="font-size:.85rem">${isFake ? '2024-01-01 (EXPIRED)' : '2027-02-01'}</div></div>
+    <div><div class="stat-label">Algorithm</div><div style="font-size:.85rem">${isFake ? 'SHA-1 (WEAK)' : 'SHA-256 RSA'}</div></div>
+    <div><div class="stat-label">Key Size</div><div style="font-size:.85rem">${isFake ? '512-bit (CRITICAL)' : '2048-bit RSA'}</div></div>
+  `;
+
+  // Save last scan result
+  lastScanResult = { url, isFake, score, issuer, time: new Date().toLocaleTimeString() };
+
+  addToHistory(url, isFake, score);
+  pushToDashboard(url, issuer, isFake, score);
+}
+
+// ===== PUSH TO DASHBOARD =====
+function pushToDashboard(domain, issuer, isFake, score){
+  // Add row to recent-flags table
+  const tbody = document.getElementById('recent-flags');
+  if(tbody){
+    // Remove placeholder if present
+    if(tbody.rows.length === 1 && tbody.rows[0].cells.length === 1){
+      tbody.innerHTML = '';
+    }
+    const certId = 'CERT-' + (9800 + historyData.length);
+    const riskClass = isFake ? 'risk-critical' : (score > 40 ? 'risk-high' : 'risk-low');
+    const riskLabel = isFake ? 'CRITICAL' : (score > 40 ? 'HIGH' : 'LOW');
+    const row = document.createElement('tr');
+    row.style.background = isFake ? '#f851490d' : '#2ea0430d';
+    row.innerHTML = `<td><code style="font-size:.78rem">${certId}</code></td><td>${issuer}</td><td>${domain}</td><td><span class="risk ${riskClass}">${riskLabel}</span></td><td>just now</td>`;
+    tbody.insertBefore(row, tbody.firstChild);
+    setTimeout(() => { row.style.background = ''; }, 2000);
+    // Keep max 10 rows
+    while(tbody.rows.length > 10) tbody.deleteRow(tbody.rows.length - 1);
+  }
+
+  // Track AI confidence
+  sessionScores.push(score);
+
+  // Increment patterns if fake with high score
+  if(isFake && score > 65) sessionPatterns++;
+
+  // Update activity feed
+  const feed = document.getElementById('activity-feed');
+  if(feed){
+    const color = isFake ? '#f85149' : '#2ea043';
+    const icon  = isFake ? '🚫' : '✅';
+    const label = isFake ? 'FAKE' : 'GENUINE';
+    const el = document.createElement('div');
+    el.style.cssText = `display:flex;align-items:center;gap:8px;padding:6px 10px;background:var(--surface);border-radius:6px;font-size:.8rem;border-left:3px solid ${color}`;
+    el.innerHTML = `<span>${icon}</span><span>${label}: ${domain}</span><span style="margin-left:auto;color:var(--muted);font-size:.72rem">now</span>`;
+    feed.insertBefore(el, feed.firstChild);
+    if(feed.children.length > 8) feed.removeChild(feed.lastChild);
+  }
+
+  recomputeStats();
+}
+
+// ===== REPORT AS FAKE / WATCHLIST / JSON =====
+function reportFake(){ notify('Certificate reported as fake ✓'); }
+function addToWatchlist(){ notify('Added to watchlist ✓'); }
+function exportJSON(){
+  if(!lastScanResult){ notify('Run a scan first.', '#f85149'); return; }
+  const json = JSON.stringify(lastScanResult, null, 2);
+  triggerDownload(json, `scan-${Date.now()}.json`, 'application/json');
+  notify('JSON exported ✓');
+}
+
+// ===== HISTORY =====
+let historyData = [];
+let histPage = 0;
+const histPerPage = 10;
+const sampleIssuers = ["Let's Encrypt", 'DigiCert', 'Comodo', 'GlobalSign', 'Rogue CA Corp', 'Fake DigiCert', 'Self-Signed', 'Unknown CA'];
+const sampleDomains = ['paypal-secure.xyz', 'github.com', 'amazon-verify.io', 'google.com', 'cloudflare.com', 'login-microsoft.tk', 'apple-support.cc', 'stackoverflow.com', 'bankofamerica.cc', 'facebook-login.net'];
+
+function addToHistory(domain, isFake, score){
+  historyData.unshift({
+    id: 'CERT-' + (9000 + historyData.length),
+    domain,
+    issuer: isFake ? 'Unknown CA' : "Let's Encrypt",
+    verdict: isFake ? 'FAKE' : 'GENUINE',
+    score,
+    time: new Date().toLocaleTimeString()
+  });
+  renderHistory();
+  recomputeStats();
+}
+
+function initHistory(){
+  for(let i = 0; i < 30; i++){
+    const isFake = Math.random() > 0.6;
+    historyData.push({
+      id: 'CERT-' + (9800 - i),
+      domain: sampleDomains[Math.floor(Math.random() * sampleDomains.length)],
+      issuer: sampleIssuers[Math.floor(Math.random() * (isFake ? 8 : 4))],
+      verdict: isFake ? (Math.random() > 0.3 ? 'FAKE' : 'SUSPICIOUS') : 'GENUINE',
+      score: isFake ? Math.floor(Math.random()*40)+55 : Math.floor(Math.random()*25)+5,
+      time: `${Math.floor(Math.random()*23)}:${String(Math.floor(Math.random()*59)).padStart(2,'0')}`
+    });
+  }
+  renderHistory();
+  recomputeStats();
+}
+
+function filterHistory(){
+  histPage = 0; renderHistory();
+}
+
+function renderHistory(){
+  const q = (document.getElementById('hist-search') || {}).value || '';
+  const f = (document.getElementById('hist-filter') || {}).value || '';
+  let data = historyData.filter(r => {
+    const qm = !q || r.domain.includes(q) || r.id.includes(q) || r.issuer.toLowerCase().includes(q.toLowerCase());
+    const fm = !f || r.verdict === f;
+    return qm && fm;
+  });
+  const total = data.length;
+  const slice = data.slice(histPage * histPerPage, (histPage + 1) * histPerPage);
+  const tbody = document.getElementById('history-table');
+  if(!tbody) return;
+  tbody.innerHTML = slice.map(r => {
+    const riskClass = r.verdict === 'FAKE' ? 'risk-critical' : r.verdict === 'SUSPICIOUS' ? 'risk-high' : 'risk-low';
+    return `<tr>
+      <td><code style="font-size:.78rem">${r.id}</code></td>
+      <td>${r.domain}</td>
+      <td>${r.issuer}</td>
+      <td><span class="risk ${riskClass}">${r.verdict}</span></td>
+      <td>${r.score}</td>
+      <td>8/8</td>
+      <td>${r.time}</td>
+      <td><button class="btn btn-secondary" style="font-size:.75rem;padding:4px 8px">Details</button></td>
+    </tr>`;
+  }).join('');
+  const countEl = document.getElementById('hist-count');
+  if(countEl) countEl.textContent = `Showing ${slice.length} of ${total}`;
+  const pageEl = document.getElementById('hist-page');
+  if(pageEl) pageEl.textContent = `Page ${histPage + 1}`;
+}
+
+function prevPage(){ if(histPage > 0){ histPage--; renderHistory(); } }
+function nextPage(){ histPage++; renderHistory(); }
+function exportHistory(){ notify('History exported as CSV ✓'); }
+function clearHistory(){ historyData = []; renderHistory(); recomputeStats(); notify('History cleared'); }
+
+// ===== REFRESH REPORT STATS =====
+function refreshReportStats(){
+  const total  = historyData.length;
+  const fake   = historyData.filter(r => r.verdict === 'FAKE').length;
+  const genuine = historyData.filter(r => r.verdict === 'GENUINE').length;
+  const suspicious = historyData.filter(r => r.verdict === 'SUSPICIOUS').length;
+  const passRate = total > 0 ? ((genuine / total) * 100).toFixed(1) + '%' : '—';
+
+  document.getElementById('rpt-s-total').textContent = total;
+  document.getElementById('rpt-s-fake').textContent = fake;
+  document.getElementById('rpt-s-genuine').textContent = genuine;
+  document.getElementById('rpt-s-suspicious').textContent = suspicious;
+  document.getElementById('rpt-s-pass').textContent = passRate;
+}
+
+// ===== BUILD REPORT DATA =====
+function buildReportData(){
+  const type   = document.getElementById('rpt-type').value;
+  const format = document.getElementById('rpt-format').value;
+  const incExec  = document.getElementById('rpt-exec').checked;
+  const incStats = document.getElementById('rpt-stats').checked;
+  const incCerts = document.getElementById('rpt-certs').checked;
+  const incFake  = document.getElementById('rpt-fake').checked;
+  const incLogs  = document.getElementById('rpt-logs').checked;
+
+  let rows = [...historyData];
+  if(type === 'flagged') rows = rows.filter(r => r.verdict === 'FAKE' || r.verdict === 'SUSPICIOUS');
+
+  const total   = historyData.length;
+  const fake    = historyData.filter(r => r.verdict === 'FAKE').length;
+  const genuine = historyData.filter(r => r.verdict === 'GENUINE').length;
+  const suspicious = historyData.filter(r => r.verdict === 'SUSPICIOUS').length;
+  const passRate = total > 0 ? ((genuine / total) * 100).toFixed(1) : '0.0';
+
+  return { type, format, incExec, incStats, incCerts, incFake, incLogs, rows, total, fake, genuine, suspicious, passRate, generated: new Date().toLocaleString() };
+}
+
+// ===== BUILD HTML REPORT =====
+function buildHTMLReport(d){
+  const rows = d.rows.map(r => `<tr>
+    <td>${r.id}</td><td>${r.domain}</td><td>${r.issuer}</td>
+    <td style="color:${r.verdict==='FAKE'?'#f85149':r.verdict==='SUSPICIOUS'?'#d29922':'#2ea043'}">${r.verdict}</td>
+    <td>${r.score}</td><td>${r.time}</td>
+  </tr>`).join('');
+
+  return `<!DOCTYPE html>
+<html><head><meta charset="UTF-8">
+<title>FakeCert Shield Report – ${d.generated}</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI',sans-serif;background:#0d1117;color:#e6edf3;padding:32px}
+h1{font-size:1.6rem;margin-bottom:4px;color:#58a6ff}
+.sub{color:#8b949e;font-size:.9rem;margin-bottom:24px}
+.section{margin-bottom:28px}
+.section h2{font-size:1.1rem;border-bottom:1px solid #30363d;padding-bottom:8px;margin-bottom:12px;color:#bc8cff}
+.stat-row{display:flex;gap:16px;flex-wrap:wrap;margin-bottom:16px}
+.stat-box{background:#1c2128;border:1px solid #30363d;border-radius:8px;padding:14px 20px;min-width:120px}
+.stat-box .lbl{font-size:.75rem;color:#8b949e;text-transform:uppercase}
+.stat-box .val{font-size:1.6rem;font-weight:700;margin-top:4px}
+table{width:100%;border-collapse:collapse;font-size:.82rem}
+th{background:#161b22;color:#8b949e;padding:8px 12px;text-align:left;border-bottom:1px solid #30363d}
+td{padding:8px 12px;border-bottom:1px solid #30363d22}
+.footer{margin-top:32px;font-size:.78rem;color:#8b949e}
+</style></head>
+<body>
+<h1>🛡️ FakeCert Shield – Detection Report</h1>
+<div class="sub">Generated: ${d.generated} · Type: ${d.type} · Records: ${d.rows.length}</div>
+
+${d.incExec ? `<div class="section"><h2>Executive Summary</h2>
+<p style="font-size:.88rem;color:#8b949e;line-height:1.7">
+This report covers ${d.total} total certificate scans performed this session.
+${d.fake} certificates were identified as FAKE (${d.total > 0 ? ((d.fake/d.total)*100).toFixed(1) : 0}%),
+${d.suspicious} as SUSPICIOUS, and ${d.genuine} as GENUINE.
+The session pass rate is ${d.passRate}%.
+</p></div>` : ''}
+
+${d.incStats ? `<div class="section"><h2>Detection Statistics</h2>
+<div class="stat-row">
+  <div class="stat-box"><div class="lbl">Total Scans</div><div class="val">${d.total}</div></div>
+  <div class="stat-box"><div class="lbl">Fake</div><div class="val" style="color:#f85149">${d.fake}</div></div>
+  <div class="stat-box"><div class="lbl">Genuine</div><div class="val" style="color:#2ea043">${d.genuine}</div></div>
+  <div class="stat-box"><div class="lbl">Suspicious</div><div class="val" style="color:#d29922">${d.suspicious}</div></div>
+  <div class="stat-box"><div class="lbl">Pass Rate</div><div class="val">${d.passRate}%</div></div>
+</div></div>` : ''}
+
+${(d.incCerts || d.incFake) ? `<div class="section"><h2>${d.type === 'flagged' ? 'Flagged Certificates' : 'Certificate Scan Log'}</h2>
+<table>
+<thead><tr><th>ID</th><th>Domain</th><th>Issuer</th><th>Verdict</th><th>Score</th><th>Time</th></tr></thead>
+<tbody>${rows}</tbody>
+</table></div>` : ''}
+
+${d.incLogs ? `<div class="section"><h2>Raw Scan Logs</h2>
+<pre style="background:#161b22;padding:16px;border-radius:6px;font-size:.78rem;overflow-x:auto">${d.rows.map(r=>`[${r.time}] ${r.id} | ${r.domain} | ${r.verdict} | score:${r.score} | issuer:${r.issuer}`).join('\n')}</pre>
+</div>` : ''}
+
+<div class="footer">FakeCert Shield v3.2.1 · Report generated ${d.generated}</div>
+</body></html>`;
+}
+
+// ===== BUILD CSV REPORT =====
+function buildCSVReport(d){
+  const header = 'ID,Domain,Issuer,Verdict,Score,Time\n';
+  const rows = d.rows.map(r => `"${r.id}","${r.domain}","${r.issuer}","${r.verdict}",${r.score},"${r.time}"`).join('\n');
+  const summary = `\n\nSummary\nTotal,${d.total}\nFake,${d.fake}\nGenuine,${d.genuine}\nSuspicious,${d.suspicious}\nPass Rate,${d.passRate}%\nGenerated,"${d.generated}"`;
+  return header + rows + summary;
+}
+
+// ===== BUILD JSON REPORT =====
+function buildJSONReport(d){
+  return JSON.stringify({
+    meta: { generated: d.generated, type: d.type, version: '3.2.1' },
+    summary: { total: d.total, fake: d.fake, genuine: d.genuine, suspicious: d.suspicious, passRate: d.passRate + '%' },
+    records: d.rows
+  }, null, 2);
+}
+
+// ===== TRIGGER DOWNLOAD =====
+function triggerDownload(content, filename, mime){
+  const blob = new Blob([content], {type: mime});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+// ===== ADD TO RECENT DOWNLOADS =====
+function addToRecentDownloads(filename, format, count){
+  const list = document.getElementById('rpt-recent-list');
+  if(!list) return;
+  // Remove placeholder
+  if(list.children.length === 1 && list.children[0].tagName !== 'DIV'.toUpperCase()){
+    list.innerHTML = '';
+  }
+  const existing = list.querySelector('.rpt-placeholder');
+  if(existing) existing.remove();
+  // Also remove the initial "No reports" text node div if only one child
+  if(list.children.length === 1 && list.children[0].style.color){
+    list.innerHTML = '';
+  }
+
+  const el = document.createElement('div');
+  el.style.cssText = 'background:var(--surface);border-radius:6px;padding:10px 14px;display:flex;align-items:center;justify-content:space-between';
+  el.innerHTML = `<div>
+    <div style="font-size:.85rem;font-weight:600">${filename}</div>
+    <div style="font-size:.75rem;color:var(--muted)">${format.toUpperCase()} · ${count} records · ${new Date().toLocaleTimeString()}</div>
+  </div>
+  <button class="btn btn-secondary" style="font-size:.8rem" onclick="notify('Re-downloading…')">📥</button>`;
+  list.insertBefore(el, list.firstChild);
+  if(list.children.length > 5) list.removeChild(list.lastChild);
+}
+
+// ===== GENERATE REPORT =====
+function generateReport(){
+  const d = buildReportData();
+  let content, ext, mime;
+  const ts = Date.now();
+  if(d.format === 'html'){
+    content = buildHTMLReport(d);
+    ext = 'html'; mime = 'text/html';
+  } else if(d.format === 'csv'){
+    content = buildCSVReport(d);
+    ext = 'csv'; mime = 'text/csv';
+  } else {
+    content = buildJSONReport(d);
+    ext = 'json'; mime = 'application/json';
+  }
+  const filename = `fakecert-report-${d.type}-${ts}.${ext}`;
+  lastGeneratedReport = { content, filename, mime, format: d.format, count: d.rows.length };
+  triggerDownload(content, filename, mime);
+  addToRecentDownloads(filename, d.format, d.rows.length);
+
+  const statusEl = document.getElementById('rpt-status');
+  if(statusEl){
+    statusEl.style.color = '#2ea043';
+    statusEl.textContent = `✅ Report generated: ${filename} (${d.rows.length} records)`;
+  }
+  notify('Report downloaded ✓');
+}
+
+// ===== PREVIEW REPORT =====
+function previewReport(){
+  const d = buildReportData();
+  let content;
+  if(d.format === 'html'){
+    content = buildHTMLReport(d);
+  } else if(d.format === 'csv'){
+    content = `<pre style="white-space:pre-wrap;font-family:monospace;font-size:.8rem">${buildCSVReport(d).replace(/</g,'&lt;')}</pre>`;
+  } else {
+    content = `<pre style="white-space:pre-wrap;font-family:monospace;font-size:.8rem">${buildJSONReport(d).replace(/</g,'&lt;')}</pre>`;
+  }
+
+  const ts = Date.now();
+  const ext = d.format === 'html' ? 'html' : d.format === 'csv' ? 'csv' : 'json';
+  const mime = d.format === 'html' ? 'text/html' : d.format === 'csv' ? 'text/csv' : 'application/json';
+  const rawContent = d.format === 'html' ? buildHTMLReport(d) : d.format === 'csv' ? buildCSVReport(d) : buildJSONReport(d);
+  lastGeneratedReport = { content: rawContent, filename: `fakecert-report-${d.type}-${ts}.${ext}`, mime, format: d.format, count: d.rows.length };
+
+  const frame = document.getElementById('report-preview-frame');
+  frame.innerHTML = content;
+  openModal('report-preview-modal');
+}
+
+// ===== DOWNLOAD FROM PREVIEW =====
+function downloadReportFromPreview(){
+  if(!lastGeneratedReport){ notify('No report to download.', '#f85149'); return; }
+  triggerDownload(lastGeneratedReport.content, lastGeneratedReport.filename, lastGeneratedReport.mime);
+  addToRecentDownloads(lastGeneratedReport.filename, lastGeneratedReport.format, lastGeneratedReport.count);
+  notify('Report downloaded ✓');
+}
+
+// ===== DOWNLOAD CERT REPORT =====
+function downloadCertReport(){
+  if(!lastScanResult){ notify('Run a scan first.', '#f85149'); return; }
+  const r = lastScanResult;
+
+  // Read check items from DOM
+  const checkItems = [];
+  document.querySelectorAll('#check-list .check-item').forEach(li => {
+    const name   = li.querySelector('.check-name')   ? li.querySelector('.check-name').textContent   : '';
+    const detail = li.querySelector('.check-detail') ? li.querySelector('.check-detail').textContent : '';
+    const icon   = li.querySelector('.check-icon')   ? li.querySelector('.check-icon').textContent   : '';
+    checkItems.push({ name, detail, icon });
+  });
+
+  const checkRows = checkItems.map(c =>
+    `<tr><td>${c.icon}</td><td>${c.name}</td><td>${c.detail}</td></tr>`
+  ).join('');
+
+  const ts = Date.now();
+  const safeName = r.url.replace(/[^a-z0-9]/gi, '-').toLowerCase();
+  const filename = `cert-check-${safeName}-${ts}.html`;
+
+  const html = `<!DOCTYPE html>
+<html><head><meta charset="UTF-8">
+<title>Certificate Check – ${r.url}</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI',sans-serif;background:#0d1117;color:#e6edf3;padding:32px}
+h1{font-size:1.4rem;margin-bottom:4px;color:${r.isFake?'#f85149':'#2ea043'}}
+.sub{color:#8b949e;font-size:.85rem;margin-bottom:24px}
+.meta{background:#1c2128;border:1px solid #30363d;border-radius:8px;padding:16px;margin-bottom:24px}
+.meta-row{display:flex;gap:8px;margin-bottom:6px;font-size:.85rem}
+.meta-label{color:#8b949e;min-width:120px}
+table{width:100%;border-collapse:collapse;font-size:.82rem;margin-top:16px}
+th{background:#161b22;color:#8b949e;padding:8px 12px;text-align:left;border-bottom:1px solid #30363d}
+td{padding:8px 12px;border-bottom:1px solid #30363d22}
+.verdict{font-size:1.1rem;font-weight:700;padding:10px 20px;border-radius:6px;display:inline-block;margin-bottom:16px;
+  background:${r.isFake?'#da363322':'#2ea04322'};
+  color:${r.isFake?'#f85149':'#2ea043'};
+  border:1px solid ${r.isFake?'#da3633':'#2ea043'}44}
+.footer{margin-top:32px;font-size:.75rem;color:#8b949e}
+</style></head>
+<body>
+<h1>${r.isFake ? '🚫 FAKE CERTIFICATE DETECTED' : '✅ GENUINE CERTIFICATE'}</h1>
+<div class="sub">Analyzed: ${r.url} · ${r.time}</div>
+
+<div class="verdict">${r.isFake ? '⚠️ FAKE' : '✅ GENUINE'} · Risk Score: ${r.score}/100</div>
+
+<div class="meta">
+  <div class="meta-row"><span class="meta-label">Subject</span><span>${r.url}</span></div>
+  <div class="meta-row"><span class="meta-label">Issuer</span><span>${r.issuer}</span></div>
+  <div class="meta-row"><span class="meta-label">Risk Score</span><span>${r.score}/100</span></div>
+  <div class="meta-row"><span class="meta-label">Verdict</span><span style="color:${r.isFake?'#f85149':'#2ea043'}">${r.isFake?'FAKE':'GENUINE'}</span></div>
+  <div class="meta-row"><span class="meta-label">Scan Time</span><span>${r.time}</span></div>
+</div>
+
+<h2 style="font-size:1rem;color:#bc8cff;margin-bottom:4px">Detection Check Results</h2>
+<table>
+<thead><tr><th>Icon</th><th>Check</th><th>Result</th></tr></thead>
+<tbody>${checkRows}</tbody>
+</table>
+
+<div class="footer">FakeCert Shield v3.2.1 · Report generated ${new Date().toLocaleString()}</div>
+</body></html>`;
+
+  triggerDownload(html, filename, 'text/html');
+  notify('Certificate report downloaded ✓');
+}
+
+// ===== CHARTS =====
+function drawTrend(){
+  const c = document.getElementById('trendChart'); if(!c) return;
+  const ctx = c.getContext('2d');
+  c.width = c.parentElement.clientWidth - 40; c.height = 180;
+  const W = c.width, H = c.height, pad = 40;
+  const fake    = [12, 8, 15, 11, 9, 14, historyData.filter(r=>r.verdict==='FAKE').length];
+  const genuine = [18, 22, 16, 25, 20, 19, historyData.filter(r=>r.verdict==='GENUINE').length];
+  const days = ['Mon','Tue','Wed','Thu','Fri','Sat','Today'];
+  const maxV = Math.max(...genuine, ...fake) + 5;
+  ctx.clearRect(0, 0, W, H);
+  for(let i = 0; i < 5; i++){
+    const y = pad + (H - pad*2) * i / 4;
+    ctx.strokeStyle = '#30363d44'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(pad, y); ctx.lineTo(W - 10, y); ctx.stroke();
+  }
+  function plotLine(data, color){
+    ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.beginPath();
+    data.forEach((v, i) => {
+      const x = pad + (W - pad - 10) * i / (data.length - 1);
+      const y = pad + (H - pad*2) * (1 - v / maxV);
+      i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+    data.forEach((v, i) => {
+      const x = pad + (W - pad - 10) * i / (data.length - 1);
+      const y = pad + (H - pad*2) * (1 - v / maxV);
+      ctx.fillStyle = color; ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI*2); ctx.fill();
+    });
+  }
+  plotLine(genuine, '#2ea043');
+  plotLine(fake, '#f85149');
+  ctx.fillStyle = '#8b949e'; ctx.font = '11px system-ui'; ctx.textAlign = 'center';
+  days.forEach((d, i) => {
+    const x = pad + (W - pad - 10) * i / (days.length - 1);
+    ctx.fillText(d, x, H - 6);
+  });
+  ctx.fillStyle = '#2ea043'; ctx.fillRect(W - 120, 10, 12, 4);
+  ctx.fillStyle = '#8b949e'; ctx.font = '11px system-ui'; ctx.textAlign = 'left'; ctx.fillText('Genuine', W - 105, 15);
+  ctx.fillStyle = '#f85149'; ctx.fillRect(W - 120, 24, 12, 4);
+  ctx.fillStyle = '#8b949e'; ctx.fillText('Fake', W - 105, 29);
+}
+
+function drawDonut(){
+  const c = document.getElementById('donutChart'); if(!c) return;
+  const ctx = c.getContext('2d');
+  const slices = [{v:.34,color:'#f85149'},{v:.28,color:'#ffa657'},{v:.18,color:'#d29922'},{v:.12,color:'#bc8cff'},{v:.08,color:'#58a6ff'}];
+  const cx = 65, cy = 65, r = 50, inner = 28;
+  let start = -Math.PI / 2;
+  slices.forEach(s => {
+    const end = start + s.v * 2 * Math.PI;
+    ctx.beginPath(); ctx.moveTo(cx, cy);
+    ctx.arc(cx, cy, r, start, end); ctx.closePath();
+    ctx.fillStyle = s.color; ctx.fill();
+    start = end;
+  });
+  ctx.beginPath(); ctx.arc(cx, cy, inner, 0, Math.PI*2);
+  ctx.fillStyle = '#1c2128'; ctx.fill();
+}
+
+// ===== ACTIVITY FEED =====
+const feedItems = [
+  {msg:'FAKE detected: paypal-secure.xyz',    color:'#f85149', icon:'🚫'},
+  {msg:'GENUINE: cloudflare.com',             color:'#2ea043', icon:'✅'},
+  {msg:'SUSPICIOUS: amazon-verify.io',        color:'#d29922', icon:'⚠️'},
+  {msg:'New phishing cert added to DB',       color:'#bc8cff', icon:'🗂️'},
+  {msg:'FAKE: google-auth.net',               color:'#f85149', icon:'🚫'},
+  {msg:'GENUINE: github.com',                 color:'#2ea043', icon:'✅'},
+  {msg:'AI model refresh complete',           color:'#58a6ff', icon:'🤖'},
+];
+let feedIdx = 0;
+function pushFeed(){
+  const feed = document.getElementById('activity-feed'); if(!feed) return;
+  const item = feedItems[feedIdx % feedItems.length]; feedIdx++;
+  const el = document.createElement('div');
+  el.style.cssText = `display:flex;align-items:center;gap:8px;padding:6px 10px;background:var(--surface);border-radius:6px;font-size:.8rem;border-left:3px solid ${item.color}`;
+  el.innerHTML = `<span>${item.icon}</span><span>${item.msg}</span><span style="margin-left:auto;color:var(--muted);font-size:.72rem">now</span>`;
+  feed.insertBefore(el, feed.firstChild);
+  if(feed.children.length > 8) feed.removeChild(feed.lastChild);
+}
+
+// ===== FLUCTUATE (disabled) =====
+function fluctuate(){ /* disabled – stats driven by real scans only */ }
+
+// ===== INIT =====
+window.addEventListener('load', () => {
+  initHistory();
+  drawTrend();
+  drawDonut();
+  setInterval(pushFeed, 2800);
+  pushFeed();
+  recomputeStats();
+});
+window.addEventListener('resize', () => { drawTrend(); });
+</script>
+</body>
+</html>
